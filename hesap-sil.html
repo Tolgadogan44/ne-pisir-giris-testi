@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' https://www.gstatic.com; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://*.firebaseapp.com; frame-src https://nepisir-b8b50.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <title>Ne Pişir? — Hesabı Sil</title>
 <style>
 :root{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light}
@@ -35,7 +35,7 @@ small{color:#61796a}
 <main>
 <h1>🍳 Ne Pişir? — Hesap Silme</h1>
 <p>Bu sayfadan, uygulamayı açmadan Ne Pişir? hesabını silebilirsin. Bu işlem hesabını Firebase Authentication'dan kalıcı olarak siler ve geri alınamaz.</p>
-<p>Şu an bu sayfa e-posta ve şifreyle oluşturulan hesaplarda silme işlemi yapar. Google veya Apple hesabıyla giriş kullandıysan, uygulamada <strong>Profilim → Hesabımı sil</strong> yolunu kullan.</p>
+<p>E-posta/şifre hesabını aşağıdaki formdan; Google hesabını Google ile doğrulama bölümünden silebilirsin. Apple ile giriş yalnızca iOS uygulamasında kullanılır; hesabını uygulamada <strong>Profilim → Hesabımı sil</strong> yolundan silebilirsin.</p>
 
 <form id="deleteForm">
 <label for="email">Hesap e-posta adresi</label>
@@ -52,6 +52,14 @@ small{color:#61796a}
 <button id="deleteButton" type="submit">Hesabımı kalıcı olarak sil</button>
 <button id="resetButton" class="secondary" type="button">Şifremi unuttum — yenileme bağlantısı gönder</button>
 </form>
+
+<section>
+<h2>Google ile açılan hesap</h2>
+<p>Google hesabını doğrulayıp Ne Pişir? hesabını silmek için önce aşağıdaki onay kutusunu işaretle. Hesap doğrulandıktan sonra doğru e-posta adresini kontrol edip silmeyi ayrıca onayla.</p>
+<button id="googleVerifyButton" class="secondary" type="button">Google hesabını doğrula</button>
+<p id="googleIdentity" class="notice" hidden></p>
+<button id="googleDeleteButton" type="button" hidden>Google ile doğrulanan hesabı kalıcı sil</button>
+</section>
 
 <div id="status" role="status" aria-live="polite" hidden></div>
 
