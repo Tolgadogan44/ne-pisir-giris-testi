@@ -1,3 +1,14 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {
+  initializeAuth,
+  browserPopupRedirectResolver,
+  inMemoryPersistence,
+  GoogleAuthProvider,
+  signInWithPopup,
+  deleteUser,
+  getAdditionalUserInfo
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
 (() => {
   "use strict";
   const API_KEY = "AIzaSyCiuFGV1wb91YIhuVzOmNI3kk69ibglh_8";
@@ -7,7 +18,12 @@
   const confirmInput = document.getElementById("confirmDelete");
   const deleteButton = document.getElementById("deleteButton");
   const resetButton = document.getElementById("resetButton");
+  const googleButton = document.getElementById("googleVerifyButton");
+  const googleDeleteButton = document.getElementById("googleDeleteButton");
+  const googleIdentity = document.getElementById("googleIdentity");
   const status = document.getElementById("status");
+  let googleAuth = null;
+  let googleUser = null;
 
   function show(kind, message) {
     status.hidden = false;
@@ -58,21 +74,42 @@
     if (["INVALID_LOGIN_CREDENTIALS", "EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_EMAIL"].includes(code)) {
       return "E-posta veya şifre doğrulanamadı. Bilgilerini kontrol et ya da parola yenileme bağlantısı iste.";
     }
-    if (code === "TOO_MANY_ATTEMPTS_TRY_LATER") {
-      return "Çok fazla deneme yapıldı. Bir süre sonra tekrar dene.";
-    }
-    if (code === "USER_DISABLED") return "Bu hesap devre dışı. Destek sayfasından yardım al.";
+    if (code === "TOO_MANY_ATTEMPTS_TRY_LATER") return "Çok fazla deneme yapıldı. Bir süre sonra tekrar dene.";
+    if (code === "USER_DISABLED") return "Bu hesap devre dışı.";
     if (code === "TIMEOUT") return "İşlem zaman aşımına uğradı. İnternet bağlantını kontrol edip yeniden dene.";
     if (code === "SERVER_RESPONSE") return "Sunucudan beklenmeyen yanıt alındı. Biraz sonra tekrar dene.";
+    if (code === "auth/unauthorized-domain") return "Bu web adresine Firebase Authentication ayarlarında izin verilmemiş. Hesap silinmedi.";
+    if (code === "auth/operation-not-allowed") return "Google girişi henüz etkin değil. Hesap silinmedi.";
+    if (code === "auth/popup-closed-by-user") return "Google giriş penceresi kapatıldı. Hesap silinmedi.";
+    if (code === "auth/popup-blocked") return "Tarayıcı giriş penceresini engelledi. Açılır pencerelere izin verip tekrar dene.";
+    if (code === "auth/network-request-failed") return "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";
+    if (code === "auth/requires-recent-login") return "Güvenlik için yeniden Google ile giriş yapman gerekiyor.";
     return "İşlem tamamlanamadı. İnternet bağlantını kontrol edip daha sonra tekrar dene.";
   }
 
   function setBusy(busy) {
     deleteButton.disabled = busy;
     resetButton.disabled = busy;
+    googleButton.disabled = busy;
+    googleDeleteButton.disabled = busy;
     emailInput.disabled = busy;
     passwordInput.disabled = busy;
     confirmInput.disabled = busy;
+  }
+
+  try {
+    const app = initializeApp({
+      apiKey: API_KEY,
+      authDomain: "nepisir-b8b50.firebaseapp.com",
+      projectId: "nepisir-b8b50"
+    });
+    googleAuth = initializeAuth(app, {
+      persistence: inMemoryPersistence,
+      popupRedirectResolver: browserPopupRedirectResolver
+    });
+  } catch (_) {
+    googleButton.disabled = true;
+    show("error", "Google ile doğrulama şu anda kullanılamıyor. E-posta/şifre seçeneğini kullanabilirsin.");
   }
 
   resetButton.addEventListener("click", async () => {
@@ -120,6 +157,71 @@
       show("error", readableError(error));
       passwordInput.value = "";
       passwordInput.focus();
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  googleButton.addEventListener("click", async () => {
+    if (!confirmInput.checked) {
+      show("error", "Önce kalıcı silme onay kutusunu işaretle.");
+      confirmInput.focus();
+      return;
+    }
+    if (!googleAuth) {
+      show("error", "Google ile doğrulama şu anda kullanılamıyor. Hesabın silinmedi.");
+      return;
+    }
+    setBusy(true);
+    show("pending", "Google hesabı doğrulanıyor…");
+    try {
+      const result = await signInWithPopup(googleAuth, new GoogleAuthProvider());
+      const user = result?.user;
+      if (!user?.uid || !user.providerData?.some(item => item.providerId === "google.com")) {
+        throw new Error("SERVER_RESPONSE");
+      }
+      if (getAdditionalUserInfo(result)?.isNewUser) {
+        await deleteUser(user);
+        show("ok", "Bu Google hesabıyla daha önce Ne Pişir? hesabı oluşturulmamış. Yeni oluşan boş kimlik kaydı temizlendi; mevcut hesabın silinmedi.");
+        return;
+      }
+      googleUser = user;
+      googleIdentity.hidden = false;
+      googleIdentity.textContent = "Doğrulanan Google hesabı: " + (user.email || "e-posta gösterilmedi") + ". Silme için aşağıdaki düğmeye tekrar bas.";
+      googleDeleteButton.hidden = false;
+      show("ok", "Hesap doğrulandı. Doğru hesap olduğunu kontrol et; silme işlemi kalıcıdır.");
+    } catch (error) {
+      show("error", readableError(error));
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  googleDeleteButton.addEventListener("click", async () => {
+    if (!confirmInput.checked) {
+      show("error", "Silmeden önce kalıcı silme onay kutusunu işaretle.");
+      confirmInput.focus();
+      return;
+    }
+    if (!googleUser) {
+      show("error", "Önce Google hesabını doğrula. Hesap silinmedi.");
+      return;
+    }
+    setBusy(true);
+    show("pending", "Google ile doğrulanan hesap siliniyor…");
+    try {
+      await deleteUser(googleUser);
+      googleUser = null;
+      googleIdentity.hidden = true;
+      googleDeleteButton.hidden = true;
+      show("ok", "Ne Pişir? hesabın kalıcı olarak silindi. Bu işlem geri alınamaz. Favoriler ve alışveriş listesi cihazlarda yerel saklandığı için bu sayfa diğer cihazlardaki yerel kopyaları silemez; her cihazda uygulama verilerini ayrıca temizle.");
+    } catch (error) {
+      show("error", readableError(error));
+      if (String(error?.code) === "auth/requires-recent-login") {
+        googleUser = null;
+        googleDeleteButton.hidden = true;
+        googleIdentity.hidden = true;
+      }
     } finally {
       setBusy(false);
     }
